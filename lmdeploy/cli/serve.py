@@ -1,6 +1,7 @@
 # Copyright (c) OpenMMLab. All rights reserved.
 from lmdeploy.pytorch.disagg.config import EngineRole, MigrationBackend
 from lmdeploy.utils import get_max_batch_size
+from lmdeploy.runtime_manifest import build_runtime_metadata, write_json_atomic
 
 from .cli import CLI
 from .utils import (ArgumentHelper, DefaultsAndTypesHelpFormatter, convert_args, get_chat_template, get_lora_adapters,
@@ -65,6 +66,10 @@ class SubCliServe:
                             'engine’s tasks once the maximum number of concurrent requests is '
                             'reached, regardless of any additional requests sent by clients '
                             'concurrently during that time. Default to None.')
+        parser.add_argument('--emit-runtime-manifest',
+                            type=str,
+                            default=None,
+                            help='Output file path for runtime metadata manifest (JSON).')
         # common args
         ArgumentHelper.backend(parser)
         ArgumentHelper.log_level(parser)
@@ -264,6 +269,16 @@ class SubCliServe:
 
         from lmdeploy.messages import VisionConfig
         vision_config = VisionConfig(args.vision_max_batch_size)
+
+        if getattr(args, 'emit_runtime_manifest', None):
+            metadata = build_runtime_metadata(
+                args,
+                backend_config=backend_config,
+                chat_template_config=chat_template_config,
+                vision_config=vision_config,
+                speculative_config=speculative_config)
+            write_json_atomic(args.emit_runtime_manifest, metadata)
+
         if args.dp == 1 or backend == 'turbomind':
             from lmdeploy.serve.openai.api_server import serve as run_api_server
 
